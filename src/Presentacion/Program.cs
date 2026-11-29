@@ -85,6 +85,10 @@ app.UseSwaggerUI(c =>
 // Endpoint de salud (se mantiene como minimal API por simplicidad).
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
 
+// Servir archivos estáticos del frontend (React build).
+app.UseStaticFiles();
+app.MapFallbackToFile("index.html");
+
 // Mapear rutas de los controladores (ej: /api/appointments/available-slots).
 app.MapControllers();
 
