@@ -8,7 +8,7 @@ public class EmailServiceTests
 {
     // SendConfirmationAsync debe guardar el destinatario y los datos de la cita.
     [Fact]
-    public void SendConfirmationAsync_GuardaDestinatarioYCita()
+    public async Task SendConfirmationAsync_GuardaDestinatarioYCita()
     {
         var fake = new FakeEmailService();
         var cita = new AppointmentDto
@@ -18,7 +18,7 @@ public class EmailServiceTests
             ClientName = "Juan Pérez"
         };
 
-        fake.SendConfirmationAsync("juan@example.com", cita).GetAwaiter().GetResult();
+        await fake.SendConfirmationAsync("juan@example.com", cita);
 
         Assert.Equal("juan@example.com", fake.UltimoDestinatarioConfirmacion);
         Assert.Equal(cita, fake.UltimaConfirmacion);
@@ -27,7 +27,7 @@ public class EmailServiceTests
 
     // SendReminderAsync debe guardar el destinatario y los datos de la cita.
     [Fact]
-    public void SendReminderAsync_GuardaDestinatarioYCita()
+    public async Task SendReminderAsync_GuardaDestinatarioYCita()
     {
         var fake = new FakeEmailService();
         var cita = new AppointmentDto
@@ -37,7 +37,7 @@ public class EmailServiceTests
             ClientName = "María García"
         };
 
-        fake.SendReminderAsync("maria@example.com", cita).GetAwaiter().GetResult();
+        await fake.SendReminderAsync("maria@example.com", cita);
 
         Assert.Equal("maria@example.com", fake.UltimoDestinatarioRecordatorio);
         Assert.Equal(cita, fake.UltimoRecordatorio);
@@ -46,7 +46,7 @@ public class EmailServiceTests
 
     // El contrato IEmailService permite implementaciones sin efectos secundarios reales (útil para pruebas).
     [Fact]
-    public void FakeEmailService_NoLanzaExcepciones()
+    public async Task FakeEmailService_NoLanzaExcepciones()
     {
         var fake = new FakeEmailService();
         var cita = new AppointmentDto
@@ -56,7 +56,11 @@ public class EmailServiceTests
             ClientName = "Test"
         };
 
-        Assert.True(fake.SendConfirmationAsync("test@test.com", cita).IsCompletedSuccessfully);
-        Assert.True(fake.SendReminderAsync("test@test.com", cita).IsCompletedSuccessfully);
+        var taskConfirm = fake.SendConfirmationAsync("test@test.com", cita);
+        var taskReminder = fake.SendReminderAsync("test@test.com", cita);
+        Assert.True(taskConfirm.IsCompletedSuccessfully);
+        Assert.True(taskReminder.IsCompletedSuccessfully);
+        await taskConfirm;
+        await taskReminder;
     }
 }

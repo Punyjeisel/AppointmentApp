@@ -13,7 +13,7 @@ public interface IAvailabilityService
     IEnumerable<AppointmentDto> GetAppointments();
 
     // Devuelve las citas de un email específico (para la pantalla "Mis citas").
-    IEnumerable<AppointmentDto> GetAppointmentsByEmail(string email);
+    IEnumerable<AppointmentDto> GetAppointmentsByEmail(string? email);
 
     // Intenta crear una cita. Devuelve true si se puede, false si no.
     // reason contiene el mensaje de error si falla.

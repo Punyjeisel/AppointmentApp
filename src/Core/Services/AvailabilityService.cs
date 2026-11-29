@@ -81,7 +81,7 @@ public sealed class AvailabilityService : IAvailabilityService
         }).ToList();
 
     // Devuelve las citas de un email específico (para la pantalla "Mis citas").
-    public IEnumerable<AppointmentDto> GetAppointmentsByEmail(string email)
+    public IEnumerable<AppointmentDto> GetAppointmentsByEmail(string? email)
     {
         if (string.IsNullOrWhiteSpace(email))
             return Enumerable.Empty<AppointmentDto>();
