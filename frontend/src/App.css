@@ -372,6 +372,34 @@ body {
   margin-top: var(--spacing-sm);
 }
 
+/* ================= ESTADOS DE EMAIL ================= */
+.input-invalido {
+  border-color: #ef4444;
+}
+
+.input-invalido:focus {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+}
+
+.email-status {
+  font-size: 0.85rem;
+  margin-top: var(--spacing-sm);
+  display: block;
+}
+
+.email-status.valido {
+  color: var(--color-primary);
+}
+
+.email-status.invalido {
+  color: #ef4444;
+}
+
+.email-status.verificando {
+  color: var(--color-text-secondary);
+}
+
 /* ================= RESPONSIVIDAD ================= */
 @media (max-width: 640px) {
   .app-container {

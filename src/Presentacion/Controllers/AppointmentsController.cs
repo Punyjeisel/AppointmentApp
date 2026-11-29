@@ -9,10 +9,12 @@ namespace AppointmentApp.Presentacion.Controllers;
 public class AppointmentsController : ControllerBase
 {
     private readonly IAvailabilityService _availabilityService;
+    private readonly IEmailValidationService _emailValidationService;
 
-    public AppointmentsController(IAvailabilityService availabilityService)
+    public AppointmentsController(IAvailabilityService availabilityService, IEmailValidationService emailValidationService)
     {
         _availabilityService = availabilityService;
+        _emailValidationService = emailValidationService;
     }
 
     // GET /api/appointments/available-slots?date=2026-11-23
@@ -42,10 +44,30 @@ public class AppointmentsController : ControllerBase
         return Ok(appointments);
     }
 
+    // GET /api/appointments/validate-email?email=juan@gmail.com
+    [HttpGet("validate-email")]
+    public async Task<IActionResult> ValidateEmail(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains("@"))
+            return Ok(new { valido = false, motivo = "Correo no verificado." });
+
+        var esValido = await _emailValidationService.EsDominioValidoAsync(email);
+
+        if (!esValido)
+            return Ok(new { valido = false, motivo = "Correo no verificado." });
+
+        return Ok(new { valido = true, motivo = string.Empty });
+    }
+
     // POST /api/appointments
     [HttpPost]
     public async Task<IActionResult> CreateAppointment([FromBody] CreateAppointmentRequest request)
     {
+        // Validar que el dominio del correo tenga registros MX.
+        var esCorreoValido = await _emailValidationService.EsDominioValidoAsync(request.ClientEmail);
+        if (!esCorreoValido)
+            return BadRequest(new { error = "Correo no verificado." });
+
         var available = _availabilityService.CanCreateAppointment(request.Start, out var reason);
 
         if (available == false)

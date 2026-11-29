@@ -17,6 +17,9 @@ builder.Services.AddScoped<IAvailabilityService, AvailabilityService>();
 // Registrar el servicio de correo electrónico (MailKit + Gmail SMTP).
 builder.Services.AddScoped<IEmailService, EmailService>();
 
+// Registrar el servicio de validación de dominio de correo (MX).
+builder.Services.AddScoped<IEmailValidationService, EmailValidationService>();
+
 // Registrar el servicio en segundo plano de recordatorios (1 hora antes de cada cita).
 builder.Services.AddHostedService<ReminderBackgroundService>();
 

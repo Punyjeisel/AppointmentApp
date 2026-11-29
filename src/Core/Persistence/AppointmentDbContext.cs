@@ -30,5 +30,17 @@ public sealed class AppointmentDbContext : DbContext
             entity.HasKey(w => w.Id);
             entity.Property(w => w.DayOfWeek).IsRequired();
         });
+
+        // ================= DATOS INICIALES: HORARIOS LABORALES =================
+        // Se insertan automáticamente al crear la base de datos con dotnet ef database update.
+        modelBuilder.Entity<WorkSchedule>().HasData(
+            new WorkSchedule { Id = 1, DayOfWeek = DayOfWeek.Sunday,    OpenTime = new TimeSpan(0, 0, 0), CloseTime = new TimeSpan(0, 0, 0), IsWorkingDay = false },
+            new WorkSchedule { Id = 2, DayOfWeek = DayOfWeek.Monday,    OpenTime = new TimeSpan(9, 0, 0), CloseTime = new TimeSpan(17, 0, 0), IsWorkingDay = true },
+            new WorkSchedule { Id = 3, DayOfWeek = DayOfWeek.Tuesday,   OpenTime = new TimeSpan(9, 0, 0), CloseTime = new TimeSpan(17, 0, 0), IsWorkingDay = true },
+            new WorkSchedule { Id = 4, DayOfWeek = DayOfWeek.Wednesday, OpenTime = new TimeSpan(9, 0, 0), CloseTime = new TimeSpan(17, 0, 0), IsWorkingDay = true },
+            new WorkSchedule { Id = 5, DayOfWeek = DayOfWeek.Thursday,  OpenTime = new TimeSpan(9, 0, 0), CloseTime = new TimeSpan(17, 0, 0), IsWorkingDay = true },
+            new WorkSchedule { Id = 6, DayOfWeek = DayOfWeek.Friday,    OpenTime = new TimeSpan(9, 0, 0), CloseTime = new TimeSpan(17, 0, 0), IsWorkingDay = true },
+            new WorkSchedule { Id = 7, DayOfWeek = DayOfWeek.Saturday,  OpenTime = new TimeSpan(9, 0, 0), CloseTime = new TimeSpan(13, 0, 0), IsWorkingDay = true }
+        );
     }
 }

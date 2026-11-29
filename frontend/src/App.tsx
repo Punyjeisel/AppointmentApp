@@ -98,6 +98,9 @@ function App() {
 
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
+  const [emailValido, setEmailValido] = useState<boolean | null>(null)
+  const [emailMensaje, setEmailMensaje] = useState<string>('')
+  const [emailVerificando, setEmailVerificando] = useState<boolean>(false)
   const [resultadoCita, setResultadoCita] = useState<string>('')
 
   // ================= ESTADOS: MIS CITAS =================
@@ -144,6 +147,50 @@ function App() {
   function seleccionarHorario(start: string) {
     setHorarioSeleccionado(start)
     setResultadoCita('')
+  }
+
+  // ================= VALIDACIÓN DE EMAIL EN TIEMPO REAL =================
+  let temporizadorEmail: ReturnType<typeof setTimeout> | null = null
+
+  async function validarEmail(emailAValidar: string) {
+    if (!emailAValidar || !emailAValidar.includes('@')) {
+      setEmailValido(null)
+      setEmailMensaje('')
+      return
+    }
+
+    setEmailVerificando(true)
+
+    try {
+      const respuesta = await fetch(
+        `http://localhost:5000/api/appointments/validate-email?email=${encodeURIComponent(emailAValidar)}`
+      )
+      const datos = await respuesta.json()
+
+      if (datos.valido) {
+        setEmailValido(true)
+        setEmailMensaje('')
+      } else {
+        setEmailValido(false)
+        setEmailMensaje(datos.motivo || 'Correo no verificado.')
+      }
+    } catch {
+      setEmailValido(false)
+      setEmailMensaje('Error verificando el correo.')
+    } finally {
+      setEmailVerificando(false)
+    }
+  }
+
+  function manejarCambioEmail(e: React.ChangeEvent<HTMLInputElement>) {
+    const valor = e.target.value
+    setEmail(valor)
+
+    if (temporizadorEmail) clearTimeout(temporizadorEmail)
+
+    temporizadorEmail = setTimeout(() => {
+      validarEmail(valor)
+    }, 500)
   }
 
   async function confirmarCita() {
@@ -336,16 +383,26 @@ function App() {
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={manejarCambioEmail}
                   placeholder="Ej: juan@email.com"
-                  className="input-text"
+                  className={`input-text ${emailValido === false ? 'input-invalido' : ''}`}
                 />
+                {emailVerificando && (
+                  <span className="email-status verificando">Verificando...</span>
+                )}
+                {emailValido === false && emailMensaje && (
+                  <span className="email-status invalido">{emailMensaje}</span>
+                )}
+                {emailValido === true && (
+                  <span className="email-status valido">✓ Correo válido</span>
+                )}
               </div>
 
               <div className="button-group acciones">
                 <button
                   className="btn btn-success"
                   onClick={confirmarCita}
+                  disabled={emailValido !== true}
                 >
                   Confirmar cita
                 </button>
