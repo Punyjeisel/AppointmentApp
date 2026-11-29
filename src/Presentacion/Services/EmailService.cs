@@ -2,6 +2,7 @@ namespace AppointmentApp.Presentacion.Services;
 
 using AppointmentApp.Core.Dto;
 using AppointmentApp.Core.Interfaces;
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
