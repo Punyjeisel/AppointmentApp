@@ -133,6 +133,12 @@ public sealed class AvailabilityService : IAvailabilityService
         // y el fin de una es después del inicio de la otra.
         var chocaConCita = _context.Appointments.Any(a => startUtc < a.End && end > a.Start);
 
+        if (chocaConCita)
+        {
+            reason = "El horario seleccionado ya no está disponible.";
+            return false;
+        }
+
         // Todo validó correctamente.
         return true;
     }

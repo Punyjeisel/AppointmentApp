@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import './App.css'
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
+
 // ================= FUNCIONES AUXILIARES DE FECHA =================
 // Extraen fecha y hora de cualquier formato de string ISO,
 // sin depender de new Date() que falla con muchos formatos.
@@ -133,7 +135,7 @@ function App() {
 
     try {
       const respuesta = await fetch(
-        `http://localhost:5000/api/appointments/available-slots?date=${fechaSeleccionada}`
+        `${API_BASE_URL}/api/appointments/available-slots?date=${fechaSeleccionada}`
       )
       const datos: HorarioDisponible[] = await respuesta.json()
 
@@ -164,7 +166,7 @@ function App() {
 
     try {
       const respuesta = await fetch(
-        `http://localhost:5000/api/appointments/validate-email?email=${encodeURIComponent(emailAValidar)}`
+        `${API_BASE_URL}/api/appointments/validate-email?email=${encodeURIComponent(emailAValidar)}`
       )
       const datos = await respuesta.json()
 
@@ -203,7 +205,7 @@ function App() {
     setEnviandoCita(true)
 
     try {
-      const respuesta = await fetch('http://localhost:5000/api/appointments', {
+      const respuesta = await fetch(`${API_BASE_URL}/api/appointments`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -254,7 +256,7 @@ function App() {
 
     try {
       const respuesta = await fetch(
-        `http://localhost:5000/api/appointments/by-email?email=${encodeURIComponent(emailMisCitas)}`
+        `${API_BASE_URL}/api/appointments/by-email?email=${encodeURIComponent(emailMisCitas)}`
       )
 
       if (!respuesta.ok) {
@@ -283,7 +285,7 @@ function App() {
     } catch (error: unknown) {
       const mensaje = error instanceof Error
         ? error.message
-        : 'Verifica que el backend esté corriendo en localhost:5000'
+        : 'Verifica que el servidor de la aplicación esté activo'
       setResultadoMisCitas(`❌ Error de conexión: ${mensaje}`)
       console.error(error)
     }

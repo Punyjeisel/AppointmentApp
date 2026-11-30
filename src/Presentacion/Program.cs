@@ -60,8 +60,6 @@ var app = builder.Build();
 // CORS debe ir al principio para que funcione incluso cuando hay errores 500.
 app.UseCors("PermitirFrontend");
 
-app.UseHttpsRedirection();
-
 // Manejador de errores global: devuelve el mensaje real con CORS headers.
 app.UseExceptionHandler(errorApp =>
 {
@@ -74,13 +72,16 @@ app.UseExceptionHandler(errorApp =>
     });
 });
 
-// Habilitar Swagger UI.
-app.UseSwagger();
-app.UseSwaggerUI(c =>
+// Swagger solo se expone en desarrollo y bajo /swagger para dejar / disponible para React.
+if (app.Environment.IsDevelopment())
 {
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "AppointmentApp API v1");
-    c.RoutePrefix = string.Empty; // Para acceder desde la raíz: http://localhost:5000/
-});
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "AppointmentApp API v1");
+        c.RoutePrefix = "swagger";
+    });
+}
 
 // Endpoint de salud (se mantiene como minimal API por simplicidad).
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
