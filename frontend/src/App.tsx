@@ -101,6 +101,7 @@ function App() {
   const [emailValido, setEmailValido] = useState<boolean | null>(null)
   const [emailMensaje, setEmailMensaje] = useState<string>('')
   const [emailVerificando, setEmailVerificando] = useState<boolean>(false)
+  const [enviandoCita, setEnviandoCita] = useState<boolean>(false)
   const [resultadoCita, setResultadoCita] = useState<string>('')
 
   // ================= ESTADOS: MIS CITAS =================
@@ -199,6 +200,8 @@ function App() {
       return
     }
 
+    setEnviandoCita(true)
+
     try {
       const respuesta = await fetch('http://localhost:5000/api/appointments', {
         method: 'POST',
@@ -227,6 +230,8 @@ function App() {
     } catch (error) {
       setResultadoCita('❌ Error de conexión con el servidor')
       console.error(error)
+    } finally {
+      setEnviandoCita(false)
     }
   }
 
@@ -402,13 +407,14 @@ function App() {
                 <button
                   className="btn btn-success"
                   onClick={confirmarCita}
-                  disabled={emailValido !== true}
+                  disabled={emailValido !== true || enviandoCita}
                 >
-                  Confirmar cita
+                  {enviandoCita ? 'Enviando...' : 'Confirmar cita'}
                 </button>
                 <button
                   className="btn btn-secondary"
                   onClick={resetearReserva}
+                  disabled={enviandoCita}
                 >
                   Cambiar horario
                 </button>

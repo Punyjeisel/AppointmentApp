@@ -68,14 +68,13 @@ public class AppointmentsController : ControllerBase
         if (!esCorreoValido)
             return BadRequest(new { error = "Correo no verificado." });
 
-        var available = _availabilityService.CanCreateAppointment(request.Start, out var reason);
-
-        if (available == false)
+        // Crear cita de forma atómica: valida disponibilidad e inserta bajo bloqueo
+        // para evitar duplicados por peticiones concurrentes.
+        var created = _availabilityService.TryCreateAppointment(request, out var reason);
+        if (!created)
         {
             return BadRequest(new { error = reason });
         }
-
-        _availabilityService.AddAppointment(request);
 
         var end = request.Start.AddMinutes(60);
 

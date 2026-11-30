@@ -19,6 +19,11 @@ public interface IAvailabilityService
     // reason contiene el mensaje de error si falla.
     bool CanCreateAppointment(DateTime start, out string? reason);
 
+    // Intenta crear una cita de forma atómica (valida disponibilidad e inserta bajo bloqueo).
+    // Devuelve true si se creó, false si falló la validación.
+    // reason contiene el mensaje de error si falla.
+    bool TryCreateAppointment(CreateAppointmentRequest request, out string? reason);
+
     // Guarda una cita creada (uso interno de la API).
     void AddAppointment(CreateAppointmentRequest request);
 

@@ -24,6 +24,9 @@ public sealed class AvailabilityService : IAvailabilityService
     // Cada cita dura exactamente 60 minutos.
     public const int AppointmentDurationMinutes = 60;
 
+    // Bloqueo para evitar citas duplicadas por peticiones concurrentes (doble clic).
+    private static readonly object _creationLock = new object();
+
     // PostgreSQL con Npgsql requiere DateTime con Kind = Utc para columnas timestamp with time zone.
     // Convertimos cualquier fecha entrante a Utc para evitar errores de conversión.
     private static DateTime ToUtc(DateTime dateTime)
@@ -150,6 +153,21 @@ public sealed class AvailabilityService : IAvailabilityService
 
         _context.Add(appointment);
         _context.SaveChanges();
+    }
+
+    // Intenta crear una cita de forma atómica: valida disponibilidad e inserta bajo bloqueo
+    // para evitar duplicados por peticiones concurrentes (doble clic del usuario).
+    public bool TryCreateAppointment(CreateAppointmentRequest request, out string? reason)
+    {
+        lock (_creationLock)
+        {
+            var available = CanCreateAppointment(request.Start, out reason);
+            if (!available)
+                return false;
+
+            AddAppointment(request);
+            return true;
+        }
     }
 
     // Elimina una cita por su fecha de inicio (uso interno de la API).
