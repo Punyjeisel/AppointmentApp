@@ -123,23 +123,24 @@ public class AvailabilityServiceTests
     }
 
     // Una cita que choca con una existente debe rechazarse.
-    [Fact(Skip = "Paso 6: revisar validación de solapamiento contra BD real (InMemory no detecta el conflicto)")]
+    [Fact]
     public void CanCreateAppointment_RejectsOverlappingAppointment()
     {
-        // Insertar una cita existente a las 9:00-10:00 para crear solapamiento
+        var start = DateTime.UtcNow.AddHours(-4).Date.AddDays(2).AddHours(14);
+
         _service.AddAppointment(new CreateAppointmentRequest
         {
-            Start = new DateTime(2026, 11, 23, 9, 0, 0, DateTimeKind.Unspecified),
+            Start = start,
             ClientName = "Cita existente",
             ClientEmail = "existente@test.com"
         });
 
         var ok = _service.CanCreateAppointment(
-            new DateTime(2026, 11, 23, 9, 30, 0),
+            start.AddMinutes(30),
             out var reason);
 
         Assert.False(ok);
-        Assert.NotNull(reason);
+        Assert.Contains("ya no está disponible", reason);
     }
 
     // Una cita válida (14:00-15:00 el lunes 23/11) debe aceptarse.

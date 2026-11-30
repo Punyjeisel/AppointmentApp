@@ -21,3 +21,7 @@ obj/
 
 # Secretos locales (no subir credenciales)
 appsettings.Development.json
+/.env.production
+
+# Publicación local de .NET
+/publish/

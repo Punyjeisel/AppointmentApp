@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
@@ -92,6 +92,13 @@ interface CitaCliente {
 function App() {
   // ================= ESTADO DE NAVEGACIÓN =================
   const [vistaActual, setVistaActual] = useState<Vista>('reservar')
+  const temporizadorEmail = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (temporizadorEmail.current) clearTimeout(temporizadorEmail.current)
+    }
+  }, [])
 
   // ================= ESTADOS: RESERVAR CITA =================
   const [fechaSeleccionada, setFechaSeleccionada] = useState<string>('')
@@ -153,8 +160,6 @@ function App() {
   }
 
   // ================= VALIDACIÓN DE EMAIL EN TIEMPO REAL =================
-  let temporizadorEmail: ReturnType<typeof setTimeout> | null = null
-
   async function validarEmail(emailAValidar: string) {
     if (!emailAValidar || !emailAValidar.includes('@')) {
       setEmailValido(null)
@@ -189,10 +194,11 @@ function App() {
     const valor = e.target.value
     setEmail(valor)
 
-    if (temporizadorEmail) clearTimeout(temporizadorEmail)
+    if (temporizadorEmail.current) clearTimeout(temporizadorEmail.current)
 
-    temporizadorEmail = setTimeout(() => {
-      validarEmail(valor)
+    temporizadorEmail.current = setTimeout(() => {
+      temporizadorEmail.current = null
+      void validarEmail(valor)
     }, 500)
   }
 
