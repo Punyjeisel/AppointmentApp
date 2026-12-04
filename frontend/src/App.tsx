@@ -615,15 +615,18 @@ function App() {
               <h3>Tus citas:</h3>
               <ul className="citas-list">
                  {citasMisCitas.map((cita, index) => (
-                   <li
-                     key={`cita-${index}`}
-                     className={`cita-item ${citaSeleccionada === cita.start ? 'selected' : ''}`}
-                     onClick={() => seleccionarCita(cita.start)}
-                   >
-                     <div className="cita-info">
-                       <strong>{formatearFecha(cita.start)}</strong>
-                       <span className="cita-hora">{formatearHora(cita.start)}</span>
-                     </div>
+                    <li
+                      key={`cita-${index}`}
+                      className={`cita-item ${citaSeleccionada === cita.start ? 'selected' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        className="cita-select"
+                        onClick={() => seleccionarCita(cita.start)}
+                      >
+                        <strong>{formatearFecha(cita.start)}</strong>
+                        <span className="cita-hora">{formatearHora(cita.start)}</span>
+                      </button>
                      {citaSeleccionada === cita.start && modoGestionCita === 'ninguno' && (
                        <div className="button-group cita-acciones">
                          <button className="btn btn-primary" onClick={(event) => {
