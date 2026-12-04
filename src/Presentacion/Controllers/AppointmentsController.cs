@@ -105,7 +105,7 @@ public class AppointmentsController : ControllerBase
 
     // DELETE /api/appointments/cancel
     [HttpDelete("cancel")]
-    public IActionResult DeleteAppointment([FromBody] CancelAppointmentRequest request)
+    public async Task<IActionResult> DeleteAppointment([FromBody] CancelAppointmentRequest request)
     {
         var razonesPermitidas = new[]
         {
@@ -124,6 +124,23 @@ public class AppointmentsController : ControllerBase
         if (!remove)
             return BadRequest(new { error = reason });
 
+        try
+        {
+            var emailService = HttpContext.RequestServices.GetRequiredService<IEmailService>();
+            await emailService.SendCancellationAsync(
+                request.ClientEmail,
+                new AppointmentDto
+                {
+                    Start = request.Start,
+                    End = request.Start.AddMinutes(60)
+                },
+                request.Reason);
+        }
+        catch
+        {
+            // La cancelación ya se guardó; el correo no debe revertirla.
+        }
+
         return Ok(new OperationResponse
         {
             Message = "Cita cancelada correctamente",
@@ -133,7 +150,7 @@ public class AppointmentsController : ControllerBase
 
     // PUT /api/appointments/reschedule
     [HttpPut("reschedule")]
-    public IActionResult RescheduleAppointment([FromBody] RescheduleAppointmentRequest request)
+    public async Task<IActionResult> RescheduleAppointment([FromBody] RescheduleAppointmentRequest request)
     {
         var updated = _availabilityService.TryRescheduleAppointment(
             request.CurrentStart,
@@ -143,6 +160,27 @@ public class AppointmentsController : ControllerBase
 
         if (!updated)
             return BadRequest(new { error = reason });
+
+        try
+        {
+            var emailService = HttpContext.RequestServices.GetRequiredService<IEmailService>();
+            await emailService.SendRescheduleAsync(
+                request.ClientEmail,
+                new AppointmentDto
+                {
+                    Start = request.CurrentStart,
+                    End = request.CurrentStart.AddMinutes(60)
+                },
+                new AppointmentDto
+                {
+                    Start = request.NewStart,
+                    End = request.NewStart.AddMinutes(60)
+                });
+        }
+        catch
+        {
+            // La reprogramación ya se guardó; el correo no debe revertirla.
+        }
 
         return Ok(new OperationResponse
         {

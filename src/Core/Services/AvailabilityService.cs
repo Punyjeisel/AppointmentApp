@@ -39,6 +39,11 @@ public sealed class AvailabilityService : IAvailabilityService
     public IEnumerable<AvailabilitySlotDto> GetAvailableSlots(DateTime date)
     {
         var localDate = date.Date;
+        var ahoraLocal = DateTime.UtcNow.AddHours(-4);
+
+        // No se pueden consultar horarios de fechas que ya pasaron.
+        if (localDate < ahoraLocal.Date)
+            return Enumerable.Empty<AvailabilitySlotDto>();
 
         var schedule = _context.WorkSchedules.FirstOrDefault(w => w.DayOfWeek == localDate.DayOfWeek && w.IsWorkingDay);
 
@@ -59,6 +64,14 @@ public sealed class AvailabilityService : IAvailabilityService
         while (current.AddMinutes(AppointmentDurationMinutes) <= endOfDay)
         {
             var slotEnd = current.AddMinutes(AppointmentDurationMinutes);
+
+            // No mostrar horarios pasados ni con menos de una hora de anticipación.
+            if (localDate == ahoraLocal.Date && current < ahoraLocal.AddHours(1))
+            {
+                current = slotEnd;
+                continue;
+            }
+
             var isBlocked = citas.Any(a => current < a.End && slotEnd > a.Start);
             slots.Add(new AvailabilitySlotDto
             {
@@ -89,8 +102,12 @@ public sealed class AvailabilityService : IAvailabilityService
         if (string.IsNullOrWhiteSpace(email))
             return Enumerable.Empty<AppointmentDto>();
 
+        var ahoraLocal = DateTime.UtcNow.AddHours(-4);
+
         return _context.Appointments
-            .Where(a => a.ClientEmail.ToLower() == email.ToLower())
+            .Where(a =>
+                a.ClientEmail.ToLower() == email.ToLower() &&
+                a.End > ahoraLocal)
             .Select(a => new AppointmentDto
             {
                 Start = a.Start,

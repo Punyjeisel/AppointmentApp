@@ -63,4 +63,44 @@ public class EmailServiceTests
         await taskConfirm;
         await taskReminder;
     }
+
+    [Fact]
+    public async Task SendCancellationAsync_GuardaDestinatarioRazonYCita()
+    {
+        var fake = new FakeEmailService();
+        var cita = new AppointmentDto
+        {
+            Start = new DateTime(2026, 12, 7, 10, 0, 0),
+            End = new DateTime(2026, 12, 7, 11, 0, 0),
+            ClientName = "Juan Pérez"
+        };
+
+        await fake.SendCancellationAsync("juan@example.com", cita, "Cambio de planes");
+
+        Assert.Equal("juan@example.com", fake.UltimoDestinatarioCancelacion);
+        Assert.Equal(cita, fake.UltimaCancelacion);
+        Assert.Equal("Cambio de planes", fake.UltimaRazonCancelacion);
+    }
+
+    [Fact]
+    public async Task SendRescheduleAsync_GuardaAmbosHorarios()
+    {
+        var fake = new FakeEmailService();
+        var anterior = new AppointmentDto
+        {
+            Start = new DateTime(2026, 12, 7, 10, 0, 0),
+            End = new DateTime(2026, 12, 7, 11, 0, 0)
+        };
+        var nueva = new AppointmentDto
+        {
+            Start = new DateTime(2026, 12, 9, 14, 0, 0),
+            End = new DateTime(2026, 12, 9, 15, 0, 0)
+        };
+
+        await fake.SendRescheduleAsync("juan@example.com", anterior, nueva);
+
+        Assert.Equal("juan@example.com", fake.UltimoDestinatarioReprogramacion);
+        Assert.Equal(anterior, fake.UltimaReprogramacionAnterior);
+        Assert.Equal(nueva, fake.UltimaReprogramacionNueva);
+    }
 }

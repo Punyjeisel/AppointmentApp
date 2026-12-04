@@ -12,4 +12,8 @@ public interface IEmailService
 
     // Envía el correo de recordatorio 1 hora antes de la cita.
     Task SendReminderAsync(string destinatario, AppointmentDto cita);
+
+    Task SendCancellationAsync(string destinatario, AppointmentDto cita, string reason);
+
+    Task SendRescheduleAsync(string destinatario, AppointmentDto citaAnterior, AppointmentDto citaNueva);
 }

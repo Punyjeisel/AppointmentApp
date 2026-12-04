@@ -11,9 +11,19 @@ public class AvailabilityServiceTests
 {
     private readonly AppointmentDbContext _context;
     private readonly AvailabilityService _service;
+    private readonly DateTime _monday;
+    private readonly DateTime _sunday;
 
     public AvailabilityServiceTests()
     {
+        var today = DateTime.UtcNow.AddHours(-4).Date;
+        var daysUntilMonday = ((int)DayOfWeek.Monday - (int)today.DayOfWeek + 7) % 7;
+        if (daysUntilMonday == 0)
+            daysUntilMonday = 7;
+
+        _monday = today.AddDays(daysUntilMonday);
+        _sunday = _monday.AddDays(-1);
+
         var options = new DbContextOptionsBuilder<AppointmentDbContext>()
             .UseInMemoryDatabase($"TestDb_{Guid.NewGuid()}")
             .Options;
@@ -38,20 +48,20 @@ public class AvailabilityServiceTests
             new Appointment
             {
                 Id = Guid.Parse("11111111-1111-1111-1111-111111111111"),
-                Start = new DateTime(2026, 11, 23, 9, 0, 0, DateTimeKind.Unspecified),
-                End = new DateTime(2026, 11, 23, 10, 0, 0, DateTimeKind.Unspecified),
+                Start = _monday.AddHours(9),
+                End = _monday.AddHours(10),
                 ClientName = "Juan Pérez",
                 ClientEmail = "juan@example.com",
-                CreatedAt = new DateTime(2026, 11, 20, 10, 0, 0, DateTimeKind.Unspecified)
+                CreatedAt = _monday.AddDays(-3).AddHours(10)
             },
             new Appointment
             {
                 Id = Guid.Parse("22222222-2222-2222-2222-222222222222"),
-                Start = new DateTime(2026, 11, 23, 11, 0, 0, DateTimeKind.Unspecified),
-                End = new DateTime(2026, 11, 23, 12, 0, 0, DateTimeKind.Unspecified),
+                Start = _monday.AddHours(11),
+                End = _monday.AddHours(12),
                 ClientName = "María García",
                 ClientEmail = "maria@example.com",
-                CreatedAt = new DateTime(2026, 11, 20, 11, 0, 0, DateTimeKind.Unspecified)
+                CreatedAt = _monday.AddDays(-3).AddHours(11)
             }
         });
         _context.SaveChanges();
@@ -63,12 +73,12 @@ public class AvailabilityServiceTests
     [Fact]
     public void GetAvailableSlots_ReturnsSlotsForBusinessDay()
     {
-        var date = new DateTime(2026, 11, 23, 0, 0, 0, DateTimeKind.Unspecified);
+        var date = _monday;
         var slots = _service.GetAvailableSlots(date).ToList();
 
         Assert.NotEmpty(slots);
-        Assert.All(slots, s => Assert.True(s.Start >= new DateTime(2026, 11, 23, 9, 0, 0)));
-        Assert.All(slots, s => Assert.True(s.End <= new DateTime(2026, 11, 23, 17, 0, 0)));
+        Assert.All(slots, s => Assert.True(s.Start >= _monday.AddHours(9)));
+        Assert.All(slots, s => Assert.True(s.End <= _monday.AddHours(17)));
         Assert.True(slots.All(s => s.DurationMinutes == 60));
     }
 
@@ -76,7 +86,7 @@ public class AvailabilityServiceTests
     [Fact]
     public void GetAvailableSlots_ReturnsEmptyForSunday()
     {
-        var date = new DateTime(2026, 11, 22, 0, 0, 0, DateTimeKind.Unspecified);
+        var date = _sunday;
         var slots = _service.GetAvailableSlots(date).ToList();
 
         Assert.Empty(slots);
@@ -86,7 +96,7 @@ public class AvailabilityServiceTests
     [Fact]
     public void GetAvailableSlots_MarksExistingAppointmentAsUnavailable()
     {
-        var date = new DateTime(2026, 11, 23, 0, 0, 0, DateTimeKind.Unspecified);
+        var date = _monday;
         var slots = _service.GetAvailableSlots(date).ToList();
 
         var occupied = slots.FirstOrDefault(s => s.Start.Hour == 9 && s.Start.Minute == 0);
@@ -101,12 +111,12 @@ public class AvailabilityServiceTests
         // Insertar una cita a las 13:00-14:00 para ocupar ese slot
         _service.AddAppointment(new CreateAppointmentRequest
         {
-            Start = new DateTime(2026, 11, 23, 13, 0, 0, DateTimeKind.Unspecified),
+            Start = _monday.AddHours(13),
             ClientName = "Cita de prueba bloqueo",
             ClientEmail = "test@test.com"
         });
 
-        var date = new DateTime(2026, 11, 23, 0, 0, 0, DateTimeKind.Unspecified);
+        var date = _monday;
         var slots = _service.GetAvailableSlots(date).ToList();
 
         var blocked = slots.FirstOrDefault(s => s.Start.Hour == 13 && s.Start.Minute == 0);
@@ -298,6 +308,24 @@ public class AvailabilityServiceTests
         Assert.Equal("juan@example.com", citas[0].ClientName != null ? "juan@example.com" : string.Empty);
     }
 
+    [Fact]
+    public void GetAppointmentsByEmail_ExcludesFinishedAppointments()
+    {
+        _context.Appointments.Add(new Appointment
+        {
+            Start = DateTime.UtcNow.AddHours(-4).Date.AddDays(-2).AddHours(10),
+            End = DateTime.UtcNow.AddHours(-4).Date.AddDays(-2).AddHours(11),
+            ClientName = "Cliente pasado",
+            ClientEmail = "pasado@example.com",
+            CreatedAt = DateTime.UtcNow.AddHours(-4).AddDays(-3)
+        });
+        _context.SaveChanges();
+
+        var citas = _service.GetAppointmentsByEmail("pasado@example.com").ToList();
+
+        Assert.Empty(citas);
+    }
+
     // GetAppointmentsByEmail con email que no tiene citas debe devolver lista vacía.
     [Fact]
     public void GetAppointmentsByEmail_WithEmailThatHasNoAppointments_ReturnsEmpty()
@@ -335,7 +363,7 @@ public class AvailabilityServiceTests
     public void TryCancelAppointment_RejectsDifferentEmail()
     {
         var ok = _service.TryCancelAppointment(
-            new DateTime(2026, 11, 23, 9, 0, 0),
+            _monday.AddHours(9),
             "otra@example.com",
             out var reason);
 

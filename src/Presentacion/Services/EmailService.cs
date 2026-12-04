@@ -88,6 +88,55 @@ Te recordamos que tienes una cita en 1 hora:
         await EnviarAsync(mensaje);
     }
 
+    public async Task SendCancellationAsync(string destinatario, AppointmentDto cita, string reason)
+    {
+        if (string.IsNullOrWhiteSpace(_smtpUser) || string.IsNullOrWhiteSpace(_smtpPass))
+        {
+            _logger.LogWarning("Credenciales de Gmail no configuradas. Se omite cancelación a {Destinatario}", destinatario);
+            return;
+        }
+
+        var mensaje = new MimeMessage();
+        mensaje.From.Add(new MailboxAddress(_remitenteNombre, _remitenteEmail));
+        mensaje.To.Add(new MailboxAddress(string.Empty, destinatario));
+        mensaje.Subject = $"Cita cancelada - {cita.Start:dd/MM/yyyy HH:mm}";
+        mensaje.Body = new TextPart("plain")
+        {
+            Text = $@"Tu cita del {cita.Start:dd/MM/yyyy} a las {cita.Start:HH:mm} fue cancelada correctamente.
+
+Razón: {reason}
+
+AppointmentApp"
+        };
+
+        await EnviarAsync(mensaje);
+    }
+
+    public async Task SendRescheduleAsync(string destinatario, AppointmentDto citaAnterior, AppointmentDto citaNueva)
+    {
+        if (string.IsNullOrWhiteSpace(_smtpUser) || string.IsNullOrWhiteSpace(_smtpPass))
+        {
+            _logger.LogWarning("Credenciales de Gmail no configuradas. Se omite reprogramación a {Destinatario}", destinatario);
+            return;
+        }
+
+        var mensaje = new MimeMessage();
+        mensaje.From.Add(new MailboxAddress(_remitenteNombre, _remitenteEmail));
+        mensaje.To.Add(new MailboxAddress(string.Empty, destinatario));
+        mensaje.Subject = $"Cita reprogramada - {citaNueva.Start:dd/MM/yyyy HH:mm}";
+        mensaje.Body = new TextPart("plain")
+        {
+            Text = $@"Tu cita fue reprogramada correctamente.
+
+Horario anterior: {citaAnterior.Start:dd/MM/yyyy HH:mm} - {citaAnterior.End:HH:mm}
+Nuevo horario: {citaNueva.Start:dd/MM/yyyy HH:mm} - {citaNueva.End:HH:mm}
+
+AppointmentApp"
+        };
+
+        await EnviarAsync(mensaje);
+    }
+
     private async Task EnviarAsync(MimeMessage mensaje)
     {
         try
