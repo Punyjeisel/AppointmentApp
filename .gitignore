@@ -1,6 +1,7 @@
 # Archivos de documentación local (no subir a GitHub)
 *.md
 !AGENTS.md
+!README.md
 
 # Entornos virtuales y caché de .NET
 bin/
