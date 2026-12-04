@@ -89,6 +89,8 @@ interface CitaCliente {
   clientName: string
 }
 
+type ModoGestionCita = 'ninguno' | 'editar' | 'cancelar'
+
 function App() {
   // ================= ESTADO DE NAVEGACIÓN =================
   const [vistaActual, setVistaActual] = useState<Vista>('reservar')
@@ -117,6 +119,14 @@ function App() {
   const [emailMisCitas, setEmailMisCitas] = useState<string>('')
   const [citasMisCitas, setCitasMisCitas] = useState<CitaCliente[]>([])
   const [resultadoMisCitas, setResultadoMisCitas] = useState<string>('')
+  const [citaSeleccionada, setCitaSeleccionada] = useState<string | null>(null)
+  const [modoGestionCita, setModoGestionCita] = useState<ModoGestionCita>('ninguno')
+  const [fechaNuevaCita, setFechaNuevaCita] = useState<string>('')
+  const [horariosNuevaCita, setHorariosNuevaCita] = useState<HorarioDisponible[]>([])
+  const [horarioNuevaCita, setHorarioNuevaCita] = useState<string>('')
+  const [razonCancelacion, setRazonCancelacion] = useState<string>('')
+  const [descripcionCancelacion, setDescripcionCancelacion] = useState<string>('')
+  const [procesandoGestion, setProcesandoGestion] = useState<boolean>(false)
 
   // ================= FUNCIONES: NAVEGACIÓN =================
 
@@ -287,6 +297,10 @@ function App() {
 
       const datos: CitaCliente[] = await respuesta.json()
       setCitasMisCitas(datos)
+      setCitaSeleccionada(null)
+      setModoGestionCita('ninguno')
+      setHorariosNuevaCita([])
+      setHorarioNuevaCita('')
       setResultadoMisCitas(datos.length === 0 ? 'No tienes citas registradas con este email.' : `${datos.length} cita(s) encontrada(s).`)
     } catch (error: unknown) {
       const mensaje = error instanceof Error
@@ -294,6 +308,132 @@ function App() {
         : 'Verifica que el servidor de la aplicación esté activo'
       setResultadoMisCitas(`❌ Error de conexión: ${mensaje}`)
       console.error(error)
+    }
+  }
+
+  function seleccionarCita(start: string) {
+    setCitaSeleccionada(start)
+    setModoGestionCita('ninguno')
+    setHorariosNuevaCita([])
+    setHorarioNuevaCita('')
+    setRazonCancelacion('')
+    setDescripcionCancelacion('')
+  }
+
+  async function consultarHorariosParaEdicion(fecha: string) {
+    setFechaNuevaCita(fecha)
+    setHorarioNuevaCita('')
+
+    if (!fecha) {
+      setHorariosNuevaCita([])
+      return
+    }
+
+    try {
+      const respuesta = await fetch(
+        `${API_BASE_URL}/api/appointments/available-slots?date=${fecha}`
+      )
+      if (!respuesta.ok) {
+        throw new Error('No se pudieron consultar los horarios.')
+      }
+
+      const datos: HorarioDisponible[] = await respuesta.json()
+      setHorariosNuevaCita(datos.filter((slot) => slot.isAvailable))
+    } catch (error) {
+      setHorariosNuevaCita([])
+      setResultadoMisCitas('❌ No se pudieron consultar los horarios disponibles.')
+      console.error(error)
+    }
+  }
+
+  function iniciarEdicionCita() {
+    if (!citaSeleccionada) return
+
+    setModoGestionCita('editar')
+    const fecha = citaSeleccionada.substring(0, 10)
+    void consultarHorariosParaEdicion(fecha)
+  }
+
+  function iniciarCancelacionCita() {
+    setModoGestionCita('cancelar')
+    setRazonCancelacion('')
+    setDescripcionCancelacion('')
+  }
+
+  function cerrarGestionCita() {
+    setModoGestionCita('ninguno')
+    setHorariosNuevaCita([])
+    setHorarioNuevaCita('')
+    setRazonCancelacion('')
+    setDescripcionCancelacion('')
+  }
+
+  async function reprogramarCita() {
+    if (!citaSeleccionada || !horarioNuevaCita) {
+      setResultadoMisCitas('❌ Selecciona una nueva fecha y horario.')
+      return
+    }
+
+    setProcesandoGestion(true)
+    try {
+      const respuesta = await fetch(`${API_BASE_URL}/api/appointments/reschedule`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentStart: citaSeleccionada,
+          newStart: horarioNuevaCita,
+          clientEmail: emailMisCitas
+        })
+      })
+
+      const datos = await respuesta.json()
+      if (!respuesta.ok) {
+        setResultadoMisCitas(`❌ ${datos.error || 'No se pudo reprogramar la cita.'}`)
+        return
+      }
+
+      setResultadoMisCitas('✅ Cita reprogramada correctamente.')
+      await consultarMisCitas()
+    } catch (error) {
+      setResultadoMisCitas('❌ Error de conexión al reprogramar la cita.')
+      console.error(error)
+    } finally {
+      setProcesandoGestion(false)
+    }
+  }
+
+  async function cancelarCita() {
+    if (!citaSeleccionada || !razonCancelacion) {
+      setResultadoMisCitas('❌ Selecciona una razón para cancelar.')
+      return
+    }
+
+    setProcesandoGestion(true)
+    try {
+      const respuesta = await fetch(`${API_BASE_URL}/api/appointments/cancel`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          start: citaSeleccionada,
+          clientEmail: emailMisCitas,
+          reason: razonCancelacion,
+          description: descripcionCancelacion || null
+        })
+      })
+
+      const datos = await respuesta.json()
+      if (!respuesta.ok) {
+        setResultadoMisCitas(`❌ ${datos.error || 'No se pudo cancelar la cita.'}`)
+        return
+      }
+
+      setResultadoMisCitas('✅ Cita cancelada correctamente.')
+      await consultarMisCitas()
+    } catch (error) {
+      setResultadoMisCitas('❌ Error de conexión al cancelar la cita.')
+      console.error(error)
+    } finally {
+      setProcesandoGestion(false)
     }
   }
 
@@ -474,17 +614,112 @@ function App() {
             <div className="citas-lista">
               <h3>Tus citas:</h3>
               <ul className="citas-list">
-                {citasMisCitas.map((cita, index) => (
-                  <li
-                    key={`cita-${index}`}
-                    className="cita-item"
-                  >
-                    <div className="cita-info">
-                      <strong>{formatearFecha(cita.start)}</strong>
-                      <span className="cita-hora">{formatearHora(cita.start)}</span>
-                    </div>
-                  </li>
-                ))}
+                 {citasMisCitas.map((cita, index) => (
+                   <li
+                     key={`cita-${index}`}
+                     className={`cita-item ${citaSeleccionada === cita.start ? 'selected' : ''}`}
+                     onClick={() => seleccionarCita(cita.start)}
+                   >
+                     <div className="cita-info">
+                       <strong>{formatearFecha(cita.start)}</strong>
+                       <span className="cita-hora">{formatearHora(cita.start)}</span>
+                     </div>
+                     {citaSeleccionada === cita.start && modoGestionCita === 'ninguno' && (
+                       <div className="button-group cita-acciones">
+                         <button className="btn btn-primary" onClick={(event) => {
+                           event.stopPropagation()
+                           iniciarEdicionCita()
+                         }}>
+                           Editar
+                         </button>
+                         <button className="btn btn-danger" onClick={(event) => {
+                           event.stopPropagation()
+                           iniciarCancelacionCita()
+                         }}>
+                           Cancelar
+                         </button>
+                       </div>
+                     )}
+                     {citaSeleccionada === cita.start && modoGestionCita === 'editar' && (
+                       <div className="cita-gestion" onClick={(event) => event.stopPropagation()}>
+                         <label className="field-label">Nueva fecha:</label>
+                         <input
+                           type="date"
+                           value={fechaNuevaCita}
+                           onChange={(event) => void consultarHorariosParaEdicion(event.target.value)}
+                           className="input-date"
+                         />
+                         {horariosNuevaCita.length > 0 && (
+                           <>
+                             <p className="step-hint">Selecciona un nuevo horario:</p>
+                             <ul className="slots-list">
+                               {horariosNuevaCita.map((slot) => (
+                                 <li
+                                   key={slot.start}
+                                   className={`slot-item ${horarioNuevaCita === slot.start ? 'selected' : ''}`}
+                                   onClick={() => setHorarioNuevaCita(slot.start)}
+                                 >
+                                   {formatearHora(slot.start)}
+                                 </li>
+                               ))}
+                             </ul>
+                           </>
+                         )}
+                         {fechaNuevaCita && horariosNuevaCita.length === 0 && (
+                           <p className="step-hint">No hay horarios disponibles para esa fecha.</p>
+                         )}
+                         <div className="button-group">
+                           <button
+                             className="btn btn-success"
+                             onClick={() => void reprogramarCita()}
+                             disabled={!horarioNuevaCita || procesandoGestion}
+                           >
+                             {procesandoGestion ? 'Guardando...' : 'Guardar cambio'}
+                           </button>
+                           <button className="btn btn-secondary" onClick={cerrarGestionCita} disabled={procesandoGestion}>
+                             Volver
+                           </button>
+                         </div>
+                       </div>
+                     )}
+                     {citaSeleccionada === cita.start && modoGestionCita === 'cancelar' && (
+                       <div className="cita-gestion" onClick={(event) => event.stopPropagation()}>
+                         <label className="field-label">Razón de cancelación:</label>
+                         <select
+                           value={razonCancelacion}
+                           onChange={(event) => setRazonCancelacion(event.target.value)}
+                           className="input-text"
+                         >
+                           <option value="">Selecciona una razón</option>
+                           <option>Urgencia personal</option>
+                           <option>Ya no requiero el servicio</option>
+                           <option>No llegaré a tiempo</option>
+                           <option>Cambio de planes</option>
+                           <option>Otro motivo</option>
+                         </select>
+                         <textarea
+                           value={descripcionCancelacion}
+                           onChange={(event) => setDescripcionCancelacion(event.target.value)}
+                           placeholder="Descripción opcional"
+                           className="input-text"
+                           rows={3}
+                         />
+                         <div className="button-group">
+                           <button
+                             className="btn btn-danger"
+                             onClick={() => void cancelarCita()}
+                             disabled={!razonCancelacion || procesandoGestion}
+                           >
+                             {procesandoGestion ? 'Cancelando...' : 'Confirmar cancelación'}
+                           </button>
+                           <button className="btn btn-secondary" onClick={cerrarGestionCita} disabled={procesandoGestion}>
+                             Volver
+                           </button>
+                         </div>
+                       </div>
+                     )}
+                   </li>
+                 ))}
               </ul>
             </div>
           )}

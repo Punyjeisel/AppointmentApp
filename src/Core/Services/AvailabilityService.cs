@@ -53,12 +53,12 @@ public sealed class AvailabilityService : IAvailabilityService
         var slots = new List<AvailabilitySlotDto>();
         var current = localDate.Date + schedule.OpenTime;
         var endOfDay = localDate.Date + schedule.CloseTime;
+        var citas = _context.Appointments.ToList();
 
         // Generar slots de 60 minutos desde apertura hasta cierre.
         while (current.AddMinutes(AppointmentDurationMinutes) <= endOfDay)
         {
             var slotEnd = current.AddMinutes(AppointmentDurationMinutes);
-            var citas = _context.Appointments.ToList();
             var isBlocked = citas.Any(a => current < a.End && slotEnd > a.Start);
             slots.Add(new AvailabilitySlotDto
             {
@@ -236,5 +236,108 @@ public sealed class AvailabilityService : IAvailabilityService
         
         string? ignoreReason;
         return CanCreateAppointment(ToUtc(newStart), out ignoreReason);
+    }
+
+    public bool TryCancelAppointment(DateTime appointmentStart, string clientEmail, out string? reason)
+    {
+        lock (_creationLock)
+        {
+            reason = null;
+            var startUtc = ToUtc(appointmentStart);
+            var cita = _context.Appointments.FirstOrDefault(a => a.Start == startUtc);
+
+            if (cita is null)
+            {
+                reason = "Cita no encontrada.";
+                return false;
+            }
+
+            if (!string.Equals(cita.ClientEmail.Trim(), clientEmail?.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                reason = "El correo no corresponde a la cita.";
+                return false;
+            }
+
+            var now = DateTime.UtcNow.AddHours(-4);
+            if (now > cita.Start.AddHours(-2))
+            {
+                reason = "Se necesita un mínimo de 2 horas de anticipación para cancelar.";
+                return false;
+            }
+
+            _context.Appointments.Remove(cita);
+            _context.SaveChanges();
+            return true;
+        }
+    }
+
+    public bool TryRescheduleAppointment(DateTime appointmentStart, DateTime newStart, string clientEmail, out string? reason)
+    {
+        lock (_creationLock)
+        {
+            reason = null;
+            var currentStartUtc = ToUtc(appointmentStart);
+            var cita = _context.Appointments.FirstOrDefault(a => a.Start == currentStartUtc);
+
+            if (cita is null)
+            {
+                reason = "Cita no encontrada.";
+                return false;
+            }
+
+            if (!string.Equals(cita.ClientEmail.Trim(), clientEmail?.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                reason = "El correo no corresponde a la cita.";
+                return false;
+            }
+
+            var now = DateTime.UtcNow.AddHours(-4);
+            if (now > cita.Start.AddHours(-24))
+            {
+                reason = "Se necesita un mínimo de 24 horas de anticipación para reprogramar.";
+                return false;
+            }
+
+            var newStartLocal = DateTime.SpecifyKind(newStart, DateTimeKind.Unspecified);
+            var schedule = _context.WorkSchedules.FirstOrDefault(w =>
+                w.DayOfWeek == newStartLocal.DayOfWeek && w.IsWorkingDay);
+
+            if (schedule is null ||
+                newStartLocal.TimeOfDay < schedule.OpenTime ||
+                newStartLocal.AddMinutes(AppointmentDurationMinutes).TimeOfDay > schedule.CloseTime)
+            {
+                reason = "El nuevo horario está fuera del horario laboral.";
+                return false;
+            }
+
+            var newStartUtc = ToUtc(newStartLocal);
+            var newEndUtc = newStartUtc.AddMinutes(AppointmentDurationMinutes);
+            var overlaps = _context.Appointments.Any(a =>
+                a.Id != cita.Id && newStartUtc < a.End && newEndUtc > a.Start);
+
+            if (overlaps)
+            {
+                reason = "El nuevo horario ya no está disponible.";
+                return false;
+            }
+
+            if (newStartUtc < now.AddHours(1))
+            {
+                reason = "La nueva cita debe reservarse con al menos 1 hora de anticipación.";
+                return false;
+            }
+
+            if (newStartUtc > now.AddDays(30))
+            {
+                reason = "La nueva cita no puede superar 30 días de anticipación.";
+                return false;
+            }
+
+            cita.Start = newStartUtc;
+            cita.End = newEndUtc;
+            cita.ReminderSent = false;
+            _context.SaveChanges();
+            return true;
+        }
     }
 }

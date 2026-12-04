@@ -103,19 +103,26 @@ public class AppointmentsController : ControllerBase
         });
     }
 
-    // DELETE /api/appointments/cancel?start=2026-11-23T10:00:00
+    // DELETE /api/appointments/cancel
     [HttpDelete("cancel")]
-    public IActionResult DeleteAppointment(DateTime start)
+    public IActionResult DeleteAppointment([FromBody] CancelAppointmentRequest request)
     {
-        var ok = _availabilityService.CanCancelAppointment(start, out var reason);
+        var razonesPermitidas = new[]
+        {
+            "Urgencia personal",
+            "Ya no requiero el servicio",
+            "No llegaré a tiempo",
+            "Cambio de planes",
+            "Otro motivo"
+        };
 
-        if (!ok)
-            return BadRequest(new { error = reason });
+        if (!razonesPermitidas.Contains(request.Reason))
+            return BadRequest(new { error = "Debes seleccionar una razón válida para cancelar." });
 
-        var remove = _availabilityService.RemoveAppointment(start);
+        var remove = _availabilityService.TryCancelAppointment(request.Start, request.ClientEmail, out var reason);
 
         if (!remove)
-            return NotFound(new { error = "Cita no encontrada" });
+            return BadRequest(new { error = reason });
 
         return Ok(new OperationResponse
         {
@@ -124,26 +131,18 @@ public class AppointmentsController : ControllerBase
         });
     }
 
-    // PUT /api/appointments/reschedule?start=2026-11-23T10:00:00&newStart=2026-11-23T14:00:00
+    // PUT /api/appointments/reschedule
     [HttpPut("reschedule")]
-    public IActionResult RescheduleAppointment(DateTime start, DateTime newStart)
+    public IActionResult RescheduleAppointment([FromBody] RescheduleAppointmentRequest request)
     {
-        var ok = _availabilityService.CanRescheduleAppointment(start, newStart, out var reason);
+        var updated = _availabilityService.TryRescheduleAppointment(
+            request.CurrentStart,
+            request.NewStart,
+            request.ClientEmail,
+            out var reason);
 
-        if (!ok)
+        if (!updated)
             return BadRequest(new { error = reason });
-
-        var remove = _availabilityService.RemoveAppointment(start);
-
-        if (!remove)
-            return NotFound(new { error = "Cita no encontrada" });
-
-        _availabilityService.AddAppointment(new CreateAppointmentRequest
-        {
-            Start = newStart,
-            ClientName = string.Empty,
-            ClientEmail = string.Empty
-        });
 
         return Ok(new OperationResponse
         {

@@ -36,4 +36,10 @@ public interface IAvailabilityService
     // Valida si se puede reprogramar una cita. La original debe tener ≥ 24 horas de anticipación.
     // La nueva cita debe cumplir las reglas normales de creación.
     bool CanRescheduleAppointment(DateTime appointmentStart, DateTime newStart, out string? reason);
+
+    // Cancela una cita verificando el correo del cliente y la anticipación mínima.
+    bool TryCancelAppointment(DateTime appointmentStart, string clientEmail, out string? reason);
+
+    // Actualiza la misma cita, conservando nombre y correo.
+    bool TryRescheduleAppointment(DateTime appointmentStart, DateTime newStart, string clientEmail, out string? reason);
 }

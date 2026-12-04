@@ -361,6 +361,43 @@ body {
   align-items: center;
 }
 
+.cita-item {
+  cursor: pointer;
+}
+
+.cita-item.selected {
+  border-color: var(--color-primary);
+}
+
+.cita-acciones {
+  margin-top: 0;
+  justify-content: flex-end;
+}
+
+.cita-acciones .btn {
+  flex: none;
+  min-width: 100px;
+}
+
+.cita-gestion {
+  flex: 1;
+  margin-left: var(--spacing);
+}
+
+.cita-gestion .input-text,
+.cita-gestion .input-date {
+  margin-bottom: var(--spacing-sm);
+}
+
+.btn-danger {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: #b91c1c;
+}
+
 .cita-info {
   display: flex;
   flex-direction: column;
@@ -408,6 +445,20 @@ body {
 
   .section {
     padding: var(--spacing);
+  }
+
+  .cita-item {
+    align-items: stretch;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+  }
+
+  .cita-acciones {
+    justify-content: stretch;
+  }
+
+  .cita-gestion {
+    margin-left: 0;
   }
 
   .nav {

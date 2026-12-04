@@ -40,3 +40,18 @@ public sealed class OperationResponse
     public string Message { get; set; } = string.Empty;
     public bool Success { get; set; }
 }
+
+public sealed class CancelAppointmentRequest
+{
+    public DateTime Start { get; set; }
+    public string ClientEmail { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+    public string? Description { get; set; }
+}
+
+public sealed class RescheduleAppointmentRequest
+{
+    public DateTime CurrentStart { get; set; }
+    public DateTime NewStart { get; set; }
+    public string ClientEmail { get; set; } = string.Empty;
+}

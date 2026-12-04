@@ -330,4 +330,64 @@ public class AvailabilityServiceTests
         Assert.Equal(citasMayuscula.Count, citasMinuscula.Count);
         Assert.Single(citasMinuscula);
     }
+
+    [Fact]
+    public void TryCancelAppointment_RejectsDifferentEmail()
+    {
+        var ok = _service.TryCancelAppointment(
+            new DateTime(2026, 11, 23, 9, 0, 0),
+            "otra@example.com",
+            out var reason);
+
+        Assert.False(ok);
+        Assert.Contains("no corresponde", reason);
+        Assert.Equal(2, _service.GetAppointments().Count());
+    }
+
+    [Fact]
+    public void TryCancelAppointment_RemovesAppointmentWithMatchingEmail()
+    {
+        var ahoraLocal = DateTime.UtcNow.AddHours(-4);
+        var start = ahoraLocal.AddDays(3).Date.AddHours(10);
+
+        _service.AddAppointment(new CreateAppointmentRequest
+        {
+            Start = start,
+            ClientName = "Cliente cancelación",
+            ClientEmail = "cliente@example.com"
+        });
+
+        var ok = _service.TryCancelAppointment(start, "CLIENTE@example.com", out var reason);
+
+        Assert.True(ok);
+        Assert.Null(reason);
+        Assert.DoesNotContain(_service.GetAppointments(), cita => cita.Start == start);
+    }
+
+    [Fact]
+    public void TryRescheduleAppointment_UpdatesSameAppointmentAndPreservesClientData()
+    {
+        var ahoraLocal = DateTime.UtcNow.AddHours(-4);
+        var start = ahoraLocal.AddDays(3).Date.AddHours(10);
+        var newStart = ahoraLocal.AddDays(4).Date.AddHours(11);
+
+        _service.AddAppointment(new CreateAppointmentRequest
+        {
+            Start = start,
+            ClientName = "Cliente reprogramado",
+            ClientEmail = "cliente@example.com"
+        });
+
+        var originalId = _context.Appointments.Single(a => a.Start == start).Id;
+        var ok = _service.TryRescheduleAppointment(start, newStart, "cliente@example.com", out var reason);
+
+        Assert.True(ok);
+        Assert.Null(reason);
+
+        var updated = _context.Appointments.Single(a => a.Id == originalId);
+        Assert.Equal(newStart, updated.Start);
+        Assert.Equal(newStart.AddMinutes(60), updated.End);
+        Assert.Equal("Cliente reprogramado", updated.ClientName);
+        Assert.Equal("cliente@example.com", updated.ClientEmail);
+    }
 }
