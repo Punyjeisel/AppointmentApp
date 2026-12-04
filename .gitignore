@@ -19,9 +19,18 @@ obj/
 *.tmp
 *.DS_Store
 
-# Secretos locales (no subir credenciales)
+# Secretos y configuración local (no subir credenciales)
+.env
+.env.*
+!.env.example
 appsettings.Development.json
-/.env.production
+appsettings.Local.json
+appsettings.*.local.json
+appsettings.Secrets.json
+*.p12
+*.pfx
+*.pem
+*.key
 
 # Publicación local de .NET
 /publish/
